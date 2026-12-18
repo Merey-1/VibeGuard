@@ -4,7 +4,7 @@
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Severity(StrEnum):
@@ -24,9 +24,23 @@ class Location(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     file_path: str
-    start_line: int | None = None
-    end_line: int | None = None
+    start_line: int | None = Field(default=None, ge=1)
+    end_line: int | None = Field(default=None, ge=1)
     snippet: str | None = None
+
+    @model_validator(mode="after")
+    def validate_line_range(self) -> "Location":
+        if self.end_line is not None and self.start_line is None:
+            raise ValueError("end_line cannot be set without start_line.")
+        if (
+            self.start_line is not None
+            and self.end_line is not None
+            and self.end_line < self.start_line
+        ):
+            raise ValueError(
+                "end_line must be greater than or equal to start_line."
+            )
+        return self
 
 
 class ScannerSource(BaseModel):
